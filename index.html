@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>铁路出图台 · 车票 / 屏显 / 水牌</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1724'/%3E%3Cpath d='M14 42c6-10 14-14 22-14 6 0 10 2 14 6' fill='none' stroke='%23f5b942' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='22' r='4' fill='%2338bdf8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="2" y="2" width="44" height="44" rx="11" fill="#16283c"/>
+      <path d="M10 31c5-8 11-11 17-11 5 0 8 2 11 5" fill="none" stroke="#f5b942" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="15" cy="17" r="3" fill="#38bdf8"/>
+      <path d="M11 37h26" stroke="#3d5873" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div class="brand-name">铁路出图台</div>
+      <div class="brand-sub">RAIL PRINT DESK · 纯本机离线工具</div>
+    </div>
+  </div>
+  <div class="top-note">车票 · 屏显 · 水牌</div>
+</header>
+
+<div class="layout">
+  <nav class="sidenav" id="sidenav">
+    <button type="button" class="nav-btn active" data-tool="ticket">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-3a2 2 0 0 0 0-4Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 7v10" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2.4"/></svg>
+      <span><b>纪念车票</b><small>蓝票 / 红票导出</small></span>
+    </button>
+    <button type="button" class="nav-btn" data-tool="display">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 9h5M14 9h4M6 12h3M11 12h2M15 12h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M8 19h8M12 16v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span><b>列车屏显</b><small>电显模板 · 动态预览</small></span>
+    </button>
+    <button type="button" class="nav-btn" data-tool="plaque">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 11h4M14 11h4M12 9.5v5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <span><b>普速水牌</b><small>5:1 水牌 · 3600×720</small></span>
+    </button>
+    <div class="nav-foot">
+      <p>所有渲染与导出都在浏览器本机完成，不联网、不上传。素材与字形来自本机安装包。</p>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- ======================= 车票 ======================= -->
+    <section class="tool active" id="tool-ticket">
+      <div class="tool-head">
+        <h1>纪念车票</h1>
+        <p>蓝票与红票两种票面，可改文字、座位、证件、21 位编码与祝语，导出 2160 像素宽 PNG。</p>
+      </div>
+      <div class="workspace">
+        <div class="preview-col">
+          <div class="card preview-card">
+            <div class="card-head"><span>票面预览</span><span class="muted" id="ticket-meta"></span></div>
+            <div class="preview-stage ticket-stage" id="ticket-stage"><canvas id="ticket-canvas"></canvas></div>
+            <div class="preview-actions">
+              <button type="button" class="btn primary" id="ticket-export">导出 PNG</button>
+              <label class="check"><input type="checkbox" id="ticket-bg"> 白色底</label>
+              <span class="muted" id="ticket-size"></span>
+            </div>
+          </div>
+        </div>
+        <div class="form-col">
+          <div class="card">
+            <div class="card-head"><span>票种</span></div>
+            <div class="seg" id="ticket-template">
+              <button type="button" data-tpl="blue" class="active">蓝票</button>
+              <button type="button" data-tpl="red">红票</button>
+            </div>
+            <p class="hint">蓝票与红票各自保留一份填写内容；切换票种不会覆盖另一张。</p>
+          </div>
+          <div id="ticket-form"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 屏显 ======================= -->
+    <section class="tool" id="tool-display">
+      <div class="tool-head">
+        <h1>列车屏显</h1>
+        <p>车外电显、点阵屏与车内屏模板，实时预览中英文轮播，可暂停、重播、全屏或导出当前帧 PNG。</p>
+      </div>
+      <div class="workspace">
+        <div class="preview-col">
+          <div class="card preview-card">
+            <div class="card-head"><span>模板预览</span><span class="muted" id="display-meta"></span></div>
+            <div class="screen-stage" id="display-stage">
+              <div class="bezel" id="display-bezel">
+                <div class="display-host" id="display-host"></div>
+              </div>
+            </div>
+            <div class="transport">
+              <button type="button" class="btn" id="display-toggle">暂停</button>
+              <button type="button" class="btn" id="display-reset">重播</button>
+              <button type="button" class="btn" id="display-fullscreen">全屏</button>
+              <button type="button" class="btn primary" id="display-export">导出当前帧 PNG</button>
+              <label class="check"><input type="checkbox" id="display-bezel-toggle" checked> 显示外框</label>
+            </div>
+          </div>
+        </div>
+        <div class="form-col">
+          <div class="card">
+            <div class="card-head"><span>选择模板</span></div>
+            <select id="display-template" class="select"></select>
+            <p class="hint" id="display-template-desc"></p>
+          </div>
+          <div id="display-form"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 水牌 ======================= -->
+    <section class="tool" id="tool-plaque">
+      <div class="tool-head">
+        <h1>普速水牌</h1>
+        <p>5:1 普速旅客列车水牌，支持双站、双类别、双车次、四色色带与自定义路徽，导出 3600×720 PNG。</p>
+      </div>
+      <div class="workspace">
+        <div class="preview-col">
+          <div class="card preview-card">
+            <div class="card-head"><span>水牌预览</span><span class="muted" id="plaque-meta"></span></div>
+            <div class="preview-stage plaque-stage"><canvas id="plaque-canvas"></canvas></div>
+            <div class="preview-actions">
+              <button type="button" class="btn primary" id="plaque-export">导出 PNG</button>
+              <span class="muted">3600 × 720</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-col">
+          <div id="plaque-form"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<datalist id="stationList"></datalist>
+
+<script src="bundle.js"></script>
+<script src="qrcode.js"></script>
+<script src="assets/player/rail-glyphs.js"></script>
+<script src="assets/player/rail-song.js"></script>
+<script src="assets/player/rail-templates.js"></script>
+<script src="assets/player/rail-bfz.js"></script>
+<script src="assets/player/rail-af.js"></script>
+<script src="assets/player/rail-coach-guide.js"></script>
+<script src="assets/player/rail-reference-one.js"></script>
+<script src="assets/player/rail-reference-two.js"></script>
+<script src="assets/player/rail-cabin.js"></script>
+<script src="app.js"></script>
+<script src="ticket.js"></script>
+<script src="plaque.js"></script>
+<script src="display.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>
