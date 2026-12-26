@@ -192,7 +192,9 @@ function maskDocument(doc, typeCode, unmask){
 async function loadFonts(){
   const defs = [
     ['TicketSong', 'TicketSong'], ['TicketRoman','TicketRoman'], ['TicketSerial','TicketSerial'],
-    ['TicketFigures','TicketFigures'], ['TimesSemi','TimesSemi']
+    ['TicketFigures','TicketFigures'], ['TimesSemi','TimesSemi'],
+    ['PlateSong','PlateSong'], ['PlateLevel','PlateLevel'], ['PlateEnglish','PlateEnglish'],
+    ['PlateNum','PlateNum'], ['LedStation','LedStation'], ['LedTrain','LedTrain'], ['LedCar','LedCar']
   ];
   const jobs = [];
   for (const [key, family] of defs) {
@@ -210,12 +212,28 @@ async function loadFonts(){
 /* ---------- image load ---------- */
 const IMG = {};
 function loadImages(){
-  const jobs = Object.entries(B.images || {}).map(([k,url]) => new Promise((res) => {
-    const im = new Image();
-    im.onload = () => { IMG[k] = im; res(); };
-    im.onerror = () => { console.warn('image failed', k); res(); };
-    im.src = url;
-  }));
+  const jobs = [];
+  for (const [k, url] of Object.entries(B.images || {})) {
+    if (Array.isArray(url)) {
+      IMG[k] = [];
+      url.forEach((u, i) => {
+        const im = new Image();
+        IMG[k][i] = im;
+        jobs.push(new Promise((res) => {
+          im.onload = () => res();
+          im.onerror = () => { console.warn('image failed', k, i); res(); };
+          im.src = u;
+        }));
+      });
+    } else {
+      jobs.push(new Promise((res) => {
+        const im = new Image();
+        im.onload = () => { IMG[k] = im; res(); };
+        im.onerror = () => { console.warn('image failed', k); res(); };
+        im.src = url;
+      }));
+    }
+  }
   return Promise.all(jobs);
 }
 
