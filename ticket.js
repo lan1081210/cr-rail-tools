@@ -18,7 +18,7 @@ const IDENTITY_MARK = { adult:'成', student:'学', child:'孩', military:'军',
 const PAY_OPTIONS = [['微','微信'],['支','支付宝'],['现','现金'],['银','银行卡']];
 
 function defaultStyle(tpl){
-  if (tpl === 'receipt'){
+  if (tpl === 'receipt' || tpl === 'blue'){
     return { wearEnabled:true, wearIntensity:0.7, showProtrusions:true, backgroundOpacity:0.05,
              qrContent:'', whiteBg:false, digitFont:'TicketScan' };
   }
@@ -134,6 +134,14 @@ function makeState(tpl){
     common.id = randReceiptId();
     common.ticketOffice = from;
     common.checkGate = randCheckGate();
+    common.seatTypeCustom = Math.random() < 0.35 ? seatType + pickOne(['改签','始发改签','变更到站']) : '';
+    common.note = '仅供报销使用';
+    common.message1 = '报销凭证 遗失不补';
+    common.message2 = '退票改签时须交回车站';
+  }
+  if (tpl === 'blue'){
+    common.id = randReceiptId();
+    common.ticketOffice = from;
     common.seatTypeCustom = Math.random() < 0.35 ? seatType + pickOne(['改签','始发改签','变更到站']) : '';
     common.note = '仅供报销使用';
     common.message1 = '报销凭证 遗失不补';
@@ -408,132 +416,18 @@ function drawBlue(s, off){
   const W = 2568, H = 1620;
   off.width = W; off.height = H;
   const ctx = off.getContext('2d');
-  const DIG = (s.style && s.style.digitFont) || 'TicketScan';
-  const F = fam => DIG + ', ' + fam;
   if (R.IMG.blueRelief) ctx.drawImage(R.IMG.blueRelief, 0, 0, W, H);
   else { ctx.fillStyle = '#cfe4ee'; ctx.fillRect(0, 0, W, H); }
   if (R.IMG.blueInk){ ctx.save(); ctx.globalAlpha = 0.9; ctx.drawImage(R.IMG.blueInk, 0, 0, W, H); ctx.restore(); }
-
-  const ink = '#2c2c2c';
-  // 站名区：按报销凭证的排列方式等比铺到蓝票宽度
-  const S = W / 876;
-  const refTop = 35 * S;
-  text(ctx, redIdText(s), 80 * S, 65 * S, { f:F('Arial'), size:42 * S, color:'#c73647', maxW:0.56 * W });
-  if (String(s.checkGate || '').trim()){
-    const gateText = '检票:' + s.checkGate;
-    setFont(ctx, F('SimSun'), 24 * S);
-    const gateW = ctx.measureText(gateText).width;
-    text(ctx, gateText, W - gateW - 100 * S, 60 * S, { f:F('SimSun'), size:24 * S, color:'#7c2b34' });
-  }
-  const stationSpacing = name => (name.length >= 4 ? -6 : (name.length === 3 ? 10 : 65)) * S;
-  const startStation = String(s.from || '');
-  const endStation = String(s.to || '');
-  text(ctx, startStation, (startStation.length === 5 ? 70 : 110) * S, refTop + 80 * S,
-       { f:F('SimHei'), size:45 * S, color:ink, spacing:stationSpacing(startStation) });
-  text(ctx, endStation, (endStation.length === 5 ? 876 / 2 + 80 : 876 / 2 + 120) * S, refTop + 80 * S,
-       { f:F('SimHei'), size:45 * S, color:ink, spacing:stationSpacing(endStation) });
-  const sp = pickFromEn(s), ep = pickToEn(s);
-  setFont(ctx, F('FangSong'), 30 * S);
-  const spW = ctx.measureText(sp).width, epW = ctx.measureText(ep).width;
-  text(ctx, sp, 200 * S - spW / 2, refTop + 115 * S, { f:F('FangSong'), size:30 * S, color:'#2f2f2f', spacing:-1 * S });
-  text(ctx, ep, (876 / 2 + 220) * S - epW / 2, refTop + 115 * S, { f:F('FangSong'), size:30 * S, color:'#2f2f2f', spacing:-1 * S });
-  text(ctx, String(s.train || '').toUpperCase(), 0.5 * W, refTop + 75 * S,
-       { f:F('SimSun'), size:42 * S, color:'#313131', spacing:2 * S, align:'center' });
+  // 票面文字直接复用报销凭证的内容层（同字体、同文字、同坐标比例）
+  const style = s.style || {};
+  const wearEffect = { enabled:!!style.wearEnabled, intensity: style.wearIntensity == null ? 0.7 : style.wearIntensity };
+  const S = W / RECEIPT_W;
   ctx.save();
-  ctx.strokeStyle = '#000'; ctx.lineWidth = 1 * S;
-  ctx.beginPath();
-  ctx.moveTo(W / 2 - 60 * S, refTop + 82 * S);
-  ctx.lineTo(W / 2 + 60 * S, refTop + 82 * S);
-  ctx.lineTo(W / 2 + 60 * S - 20 * S, refTop + 82 * S - 5 * S);
-  ctx.stroke();
+  ctx.translate(0, (H - RECEIPT_H * S) / 2);
+  ctx.scale(S, S);
+  drawReceiptContentRef(ctx, s, RECEIPT_W, RECEIPT_H, wearEffect, style, []);
   ctx.restore();
-  text(ctx, '站', 270 * S, refTop + 75 * S, { f:F('SimSun'), size:28 * S, color:ink });
-  text(ctx, '站', (876 - 160) * S, refTop + 75 * S, { f:F('SimSun'), size:28 * S, color:ink });
-  // date line
-  const d = String(s.date || '').split('-');
-  drawParts(ctx, [
-    { t:d[0] || '2026', f:F('SimHei'), s:0.078 * H, color:ink, gap:8 },
-    { t:'年', f:F('FangSong'), s:0.052 * H, color:ink, gap:8 },
-    { t:d[1] || '01', f:F('SimHei'), s:0.078 * H, color:ink, gap:8 },
-    { t:'月', f:F('FangSong'), s:0.052 * H, color:ink, gap:8 },
-    { t:d[2] || '01', f:F('SimHei'), s:0.078 * H, color:ink, gap:8 },
-    { t:'日', f:F('FangSong'), s:0.052 * H, color:ink, gap:8 },
-    { t:s.time || '07:00', f:F('SimHei'), s:0.078 * H, color:ink, gap:4 },
-    { t:'开', f:F('FangSong'), s:0.052 * H, color:ink }
-  ], 0.045 * W, 0.362 * H, 'left');
-  // car seat
-  const carS = String(s.car || '01');
-  if (seatText(s) === '无座'){
-    drawParts(ctx, [
-      { t:carS, f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
-      { t:'车', f:F('FangSong'), s:0.052 * H, color:ink, gap:2 },
-      { t:'无座', f:F('SimSun'), s:0.062 * H, color:ink }
-    ], 0.610 * W, 0.362 * H, 'left');
-  } else {
-    drawParts(ctx, [
-      { t:carS, f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
-      { t:'车', f:F('FangSong'), s:0.052 * H, color:ink, gap:2 },
-      { t:String(s.seat || ''), f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
-      { t:'号', f:F('FangSong'), s:0.052 * H, color:ink }
-    ], 0.610 * W, 0.362 * H, 'left');
-  }
-  // fare
-  drawParts(ctx, [
-    { t:'¥', f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
-    { t:priceText(s), f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
-    { t:'元', f:F('FangSong'), s:0.052 * H, color:ink }
-  ], 0.045 * W, 0.442 * H, 'left');
-  // seat class
-  text(ctx, seatText(s), 0.745 * W, 0.448 * H, { f:F('SimSun'), size:0.070 * H, color:ink, align:'center', maxW:0.26 * W });
-  // identity / discount / pay marks
-  const marks = markChars(s);
-  if (marks.length) drawMarks(ctx, marks, 0.470 * W, 0.405 * H, 0.030 * H, ink, 0.0018 * H, F('SimSun'));
-  // note
-  if (s.note) text(ctx, s.note, 0.045 * W, 0.568 * H, { f:F('SimSun'), size:0.059 * H, color:ink });
-  // doc line
-  const di = docInfo(s);
-  if (!s.omitDocument && di.shown){
-    drawDocMasked(ctx, di.shown, 0.045 * W, 0.662 * H, 0.074 * H, ink, F('FangSong'));
-    setFont(ctx, F('FangSong'), 0.062 * H);
-    const docW = ctx.measureText(di.shown).width;
-    text(ctx, s.passengerName || '', Math.max(0.615 * W, 0.045 * W + docW + 0.04 * W), 0.662 * H, { f:F('FangSong'), size:0.062 * H, color:ink, maxW:0.24 * W });
-  }
-  // dashed box
-  const bx1 = 0.110 * W, bx2 = 0.662 * W, by1 = 0.693 * H, by2 = 0.840 * H;
-  ctx.save(); ctx.strokeStyle = '#52606a'; ctx.lineWidth = 0.0022 * H; ctx.setLineDash([0.012 * W, 0.008 * W]);
-  ctx.strokeRect(bx1, by1, bx2 - bx1, by2 - by1); ctx.restore();
-  text(ctx, s.message1 || '', (bx1 + bx2) / 2, 0.756 * H, { f:F('FangSong'), size:0.046 * H, color:ink, align:'center', maxW:(bx2 - bx1) * 0.94 });
-  text(ctx, s.message2 || '', (bx1 + bx2) / 2, 0.813 * H, { f:F('FangSong'), size:0.046 * H, color:ink, align:'center', maxW:(bx2 - bx1) * 0.94 });
-  // QR
-  drawQR(ctx, qrText(s), 0.742 * W, 0.596 * H, 0.234 * H);
-  // bottom code
-  drawParts(ctx, [
-    { t:ticketIdText(s), f:F('FangSong'), s:0.055 * H, color:'#3f3f3f', gap:0.014 * W },
-    { t:di.typeCode, f:F('FangSong'), s:0.055 * H, color:'#3f3f3f' }
-  ], 0.045 * W, 0.928 * H, 'left');
-}
-function drawBlueStation(ctx, name, cx, baseline, size, align, ink){
-  if (!name) return;
-  const smallSize = size * 0.55;
-  setFont(ctx, 'SimHei', size);
-  const mainW = ctx.measureText(name).width;
-  setFont(ctx, 'SimHei', smallSize);
-  const zhanW = ctx.measureText('站').width;
-  const gap = size * 0.12;
-  const total = mainW + gap + zhanW;
-  let s = size;
-  if (total > 0.42 * 2568){ s = size * (0.42 * 2568) / total; }
-  setFont(ctx, 'SimHei', s);
-  const wMain = ctx.measureText(name).width;
-  setFont(ctx, 'SimHei', s * 0.55);
-  const wZhan = ctx.measureText('站').width;
-  const tot = wMain + s * 0.12 + wZhan;
-  const start = align === 'center' ? cx - tot / 2 : cx;
-  ctx.fillStyle = ink; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  setFont(ctx, 'SimHei', s);
-  ctx.fillText(name, start, baseline);
-  setFont(ctx, 'SimHei', s * 0.55);
-  ctx.fillText('站', start + wMain + s * 0.12, baseline);
 }
 
 function drawBlueBack(canvasEl, s){
@@ -695,11 +589,13 @@ const RECEIPT_TRAPS = [
   { x:RECEIPT_W - 10, y:RECEIPT_H * 0.8, width:10, height:40, offset:5, direction:'right' }
 ];
 const wearTextureCache = new Map();
-function createWearTexture(width, height, cacheKey, intensity){
+function createWearTexture(width, height, cacheKey, intensity, scale){
+  const sc = scale || 1;
+  const pw = Math.max(1, Math.ceil(width * sc)), ph = Math.max(1, Math.ceil(height * sc));
   const cached = wearTextureCache.get(cacheKey);
-  if (cached && cached.width >= width && cached.height >= height) return cached;
+  if (cached && cached.width >= pw && cached.height >= ph) return cached;
   const tc = document.createElement('canvas');
-  tc.width = Math.max(width, 100); tc.height = Math.max(height, 50);
+  tc.width = Math.max(pw, Math.ceil(100 * sc)); tc.height = Math.max(ph, Math.ceil(50 * sc));
   const tctx = tc.getContext('2d');
   const imageData = tctx.createImageData(tc.width, tc.height);
   const data = imageData.data;
@@ -723,9 +619,13 @@ function drawCustomTextRef(ctx, text, x, y, spacing, color, wearEffect){
   for (let i = 0; i < text.length; i++) totalWidth += ctx.measureText(text[i]).width + (i < text.length - 1 ? spacing : 0);
   const canvasWidth = Math.ceil(totalWidth) + 10;
   const canvasHeight = fontSize + extraSpace * 2 + 10;
+  const tr = ctx.getTransform ? ctx.getTransform() : null;
+  const dpr = tr ? Math.max(1e-3, Math.sqrt(Math.abs(tr.a * tr.d))) : 1;
   const off = document.createElement('canvas');
-  off.width = canvasWidth; off.height = canvasHeight;
+  off.width = Math.max(1, Math.ceil(canvasWidth * dpr));
+  off.height = Math.max(1, Math.ceil(canvasHeight * dpr));
   const octx = off.getContext('2d');
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   octx.font = ctx.font;
   octx.textBaseline = ctx.textBaseline;
   octx.fillStyle = 'rgb(' + color[0] + ', ' + color[1] + ', ' + color[2] + ')';
@@ -736,13 +636,13 @@ function drawCustomTextRef(ctx, text, x, y, spacing, color, wearEffect){
     offsetX += ctx.measureText(ch).width + spacing;
   }
   if (wearEffect && wearEffect.enabled && wearEffect.intensity > 0){
-    const cacheKey = 'wear_' + canvasWidth + '_' + canvasHeight + '_' + wearEffect.intensity.toFixed(2);
-    const tex = createWearTexture(canvasWidth, canvasHeight, cacheKey, wearEffect.intensity);
+    const cacheKey = 'wear_' + canvasWidth + '_' + canvasHeight + '_' + wearEffect.intensity.toFixed(2) + '_' + dpr.toFixed(2);
+    const tex = createWearTexture(canvasWidth, canvasHeight, cacheKey, wearEffect.intensity, dpr);
     octx.globalCompositeOperation = 'destination-in';
     octx.drawImage(tex, 0, 0, canvasWidth, canvasHeight);
     octx.globalCompositeOperation = 'source-over';
   }
-  ctx.drawImage(off, x - 5, y - fontSize - extraSpace);
+  ctx.drawImage(off, x - 5, y - fontSize - extraSpace, canvasWidth, canvasHeight);
 }
 function drawParagraphRef(ctx, paragraphs, indent, x, y, lineSpace, maxWidth, spacing, color, wearEffect){
   paragraphs.forEach((paragraph) => {
@@ -853,21 +753,24 @@ function drawReceiptQR(ctx, content, x, y, size, wearEffect, s){
     qr.addData(String(content), 'Byte');
     qr.make();
     const n = qr.getModuleCount();
+    const tr = ctx.getTransform ? ctx.getTransform() : null;
+    const dpr = tr ? Math.max(1e-3, Math.sqrt(Math.abs(tr.a * tr.d))) : 1;
+    const px = Math.max(1, Math.round(size * dpr));
     const off = document.createElement('canvas');
-    off.width = size; off.height = size;
+    off.width = px; off.height = px;
     const octx = off.getContext('2d');
     octx.fillStyle = 'rgba(0,0,0,0.69)';
-    const cell = size / n;
+    const cell = px / n;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) octx.fillRect(c * cell, r * cell, cell, cell);
     if (wearEffect && wearEffect.enabled && wearEffect.intensity > 0){
       const wInt = wearEffect.intensity * 0.3;
-      const key = 'wear_img_' + size + '_' + size + '_' + wInt.toFixed(2);
-      const tex = createWearTexture(size, size, key, wInt);
+      const key = 'wear_img_' + px + '_' + px + '_' + wInt.toFixed(2);
+      const tex = createWearTexture(px, px, key, wInt, 1);
       octx.globalCompositeOperation = 'destination-in';
-      octx.drawImage(tex, 0, 0, size, size);
+      octx.drawImage(tex, 0, 0, px, px);
       octx.globalCompositeOperation = 'source-over';
     }
-    ctx.drawImage(off, x, y);
+    ctx.drawImage(off, x, y, size, size);
   } catch(e){ console.warn('QR draw failed', e); }
 }
 function refFont(ctx, s, family, size){
@@ -897,12 +800,10 @@ function drawReceiptRef(canvasEl, s){
     ctx.drawImage(bgImage, 40, 100, W - 80, H - 200);
     ctx.globalAlpha = 1.0;
   }
-  drawReceiptDetailsRef(ctx, s, W, H, wearEffect, style, activeTraps);
+  drawReceiptFrameRef(ctx, W, H, style, activeTraps);
+  drawReceiptContentRef(ctx, s, W, H, wearEffect, style, activeTraps);
 }
-function drawReceiptDetailsRef(ctx, s, W, H, wearEffect, style, activeTraps){
-  const drawText = (text, x, y, spacing, color) => drawCustomTextRef(ctx, text, x, y, spacing, color, wearEffect);
-  const topOffset = String(s.checkGate || '') !== '' ? 35 : 20;
-  // 圆角矩形 + 梯形
+function drawReceiptFrameRef(ctx, W, H, style, activeTraps){
   drawRoundRectRef(ctx, 20, 10, W - 40, H - 20, 20, 'rgba(173, 216, 230, .2)');
   if (style.showProtrusions !== false){
     ctx.fillStyle = 'rgba(173, 216, 230, .2)';
@@ -935,6 +836,10 @@ function drawReceiptDetailsRef(ctx, s, W, H, wearEffect, style, activeTraps){
   ctx.fillRect(20, H * 0.88, W - 40, 20);
   ctx.fillStyle = '#000';
 
+}
+function drawReceiptContentRef(ctx, s, W, H, wearEffect, style, activeTraps){
+  const drawText = (text, x, y, spacing, color) => drawCustomTextRef(ctx, text, x, y, spacing, color, wearEffect);
+  const topOffset = String(s.checkGate || '') !== '' ? 35 : 20;
   // 检票口
   refFont(ctx, s, 'SimSun', 24);
   if (String(s.checkGate || '') !== ''){
@@ -1174,6 +1079,7 @@ function renderFront(canvasEl, s){
     ticketClipPath(ctx, 2568, 1620, 70, [0.172 * 1620, 0.776 * 1620]);
     ctx.save(); ctx.clip('evenodd'); ctx.drawImage(blueOff, 0, 0); ctx.restore();
     ctx.restore();
+    return;
   } else if (s.tpl === 'red'){
     drawRed(s, canvasEl, redInner);
   } else if (s.tpl === 'receipt'){

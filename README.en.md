@@ -10,7 +10,7 @@ A fully offline HTML toolkit for printing railway graphics. Open `index.html` to
 - Form on the left, live preview on the right
 - Three ticket types: blue reimbursement receipt, blue 5th-gen magnetic ticket and red 3rd-gen soft ticket, each with its own draft
 - Initial field values are randomized on every load
-- The blue 5th-gen ticket uses the same fonts as the receipt (TicketScan digits + the same Chinese font families)
+- The blue 5th-gen ticket reuses the receipt's text layer directly (same text, fonts and layout; only the background differs)
 - Fields: ticket ID, red ID, ticket office, origin, destination, train, date, time, price, seat type, coach, seat, passenger name, ID number, custom seat type, gate
 - Identity badges (adult / student / child / military / disabled), discount and payment (WeChat / Alipay / cash / bank card / custom), drawn as circled marks on the ticket
 - More settings: ID type, ticket note, two message lines, omit ID, show full ID, window number, serial, TMIS, channel, office, settlement date, 21-character display code
