@@ -192,7 +192,7 @@ function maskDocument(doc, typeCode, unmask){
 async function loadFonts(){
   const defs = [
     ['TicketSong', 'TicketSong'], ['TicketRoman','TicketRoman'], ['TicketSerial','TicketSerial'],
-    ['TicketFigures','TicketFigures'], ['TimesSemi','TimesSemi'],
+    ['TicketFigures','TicketFigures'], ['TicketScan','TicketScan'], ['TimesSemi','TimesSemi'],
     ['PlateSong','PlateSong'], ['PlateLevel','PlateLevel'], ['PlateEnglish','PlateEnglish'],
     ['PlateNum','PlateNum'], ['LedStation','LedStation'], ['LedTrain','LedTrain'], ['LedCar','LedCar']
   ];
