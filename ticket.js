@@ -408,84 +408,108 @@ function drawBlue(s, off){
   const W = 2568, H = 1620;
   off.width = W; off.height = H;
   const ctx = off.getContext('2d');
-  const FIG = figOf(s);
+  const DIG = (s.style && s.style.digitFont) || 'TicketScan';
+  const F = fam => DIG + ', ' + fam;
   if (R.IMG.blueRelief) ctx.drawImage(R.IMG.blueRelief, 0, 0, W, H);
   else { ctx.fillStyle = '#cfe4ee'; ctx.fillRect(0, 0, W, H); }
   if (R.IMG.blueInk){ ctx.save(); ctx.globalAlpha = 0.9; ctx.drawImage(R.IMG.blueInk, 0, 0, W, H); ctx.restore(); }
 
   const ink = '#2c2c2c';
-  text(ctx, redIdText(s), 0.040 * W, 0.130 * H, { f:'TicketScan, Arial', size:0.094 * H, color:'#c73647', maxW:0.56 * W });
+  // 站名区：按报销凭证的排列方式等比铺到蓝票宽度
+  const S = W / 876;
+  const refTop = 35 * S;
+  text(ctx, redIdText(s), 80 * S, 65 * S, { f:F('Arial'), size:42 * S, color:'#c73647', maxW:0.56 * W });
   if (String(s.checkGate || '').trim()){
-    text(ctx, '检票口 ' + s.checkGate, 0.965 * W, 0.115 * H, { f:'SimSun', size:0.045 * H, color:'#7c2b34', align:'right' });
+    const gateText = '检票:' + s.checkGate;
+    setFont(ctx, F('SimSun'), 24 * S);
+    const gateW = ctx.measureText(gateText).width;
+    text(ctx, gateText, W - gateW - 100 * S, 60 * S, { f:F('SimSun'), size:24 * S, color:'#7c2b34' });
   }
-  const stationSize = 0.112 * H;
-  drawBlueStation(ctx, R.stripZhan(s.from), 0.235 * W, 0.230 * H, stationSize, 'center', ink);
-  drawBlueStation(ctx, R.stripZhan(s.to), 0.795 * W, 0.230 * H, stationSize, 'center', ink);
-  text(ctx, String(s.train || '').toUpperCase(), 0.525 * W, 0.228 * H, { f:'SimSun', size:0.112 * H, color:'#313131', align:'center', maxW:0.16 * W });
-  drawArrowLine(ctx, 0.452 * W, 0.615 * W, 0.238 * H, '#3b3b3b', 0.0028 * H);
-  text(ctx, pickFromEn(s), 0.235 * W, 0.292 * H, { f:'FangSong', size:0.060 * H, color:'#2f2f2f', align:'center', maxW:0.34 * W });
-  text(ctx, pickToEn(s), 0.795 * W, 0.292 * H, { f:'FangSong', size:0.060 * H, color:'#2f2f2f', align:'center', maxW:0.34 * W });
+  const stationSpacing = name => (name.length >= 4 ? -6 : (name.length === 3 ? 10 : 65)) * S;
+  const startStation = String(s.from || '');
+  const endStation = String(s.to || '');
+  text(ctx, startStation, (startStation.length === 5 ? 70 : 110) * S, refTop + 80 * S,
+       { f:F('SimHei'), size:45 * S, color:ink, spacing:stationSpacing(startStation) });
+  text(ctx, endStation, (endStation.length === 5 ? 876 / 2 + 80 : 876 / 2 + 120) * S, refTop + 80 * S,
+       { f:F('SimHei'), size:45 * S, color:ink, spacing:stationSpacing(endStation) });
+  const sp = pickFromEn(s), ep = pickToEn(s);
+  setFont(ctx, F('FangSong'), 30 * S);
+  const spW = ctx.measureText(sp).width, epW = ctx.measureText(ep).width;
+  text(ctx, sp, 200 * S - spW / 2, refTop + 115 * S, { f:F('FangSong'), size:30 * S, color:'#2f2f2f', spacing:-1 * S });
+  text(ctx, ep, (876 / 2 + 220) * S - epW / 2, refTop + 115 * S, { f:F('FangSong'), size:30 * S, color:'#2f2f2f', spacing:-1 * S });
+  text(ctx, String(s.train || '').toUpperCase(), 0.5 * W, refTop + 75 * S,
+       { f:F('SimSun'), size:42 * S, color:'#313131', spacing:2 * S, align:'center' });
+  ctx.save();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1 * S;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 60 * S, refTop + 82 * S);
+  ctx.lineTo(W / 2 + 60 * S, refTop + 82 * S);
+  ctx.lineTo(W / 2 + 60 * S - 20 * S, refTop + 82 * S - 5 * S);
+  ctx.stroke();
+  ctx.restore();
+  text(ctx, '站', 270 * S, refTop + 75 * S, { f:F('SimSun'), size:28 * S, color:ink });
+  text(ctx, '站', (876 - 160) * S, refTop + 75 * S, { f:F('SimSun'), size:28 * S, color:ink });
   // date line
   const d = String(s.date || '').split('-');
   drawParts(ctx, [
-    { t:d[0] || '2026', f:FIG, s:0.078 * H, color:ink, gap:8 },
-    { t:'年', f:'FangSong', s:0.052 * H, color:ink, gap:8 },
-    { t:d[1] || '01', f:FIG, s:0.078 * H, color:ink, gap:8 },
-    { t:'月', f:'FangSong', s:0.052 * H, color:ink, gap:8 },
-    { t:d[2] || '01', f:FIG, s:0.078 * H, color:ink, gap:8 },
-    { t:'日', f:'FangSong', s:0.052 * H, color:ink, gap:8 },
-    { t:s.time || '07:00', f:FIG, s:0.078 * H, color:ink, gap:4 },
-    { t:'开', f:'FangSong', s:0.052 * H, color:ink }
+    { t:d[0] || '2026', f:F('SimHei'), s:0.078 * H, color:ink, gap:8 },
+    { t:'年', f:F('FangSong'), s:0.052 * H, color:ink, gap:8 },
+    { t:d[1] || '01', f:F('SimHei'), s:0.078 * H, color:ink, gap:8 },
+    { t:'月', f:F('FangSong'), s:0.052 * H, color:ink, gap:8 },
+    { t:d[2] || '01', f:F('SimHei'), s:0.078 * H, color:ink, gap:8 },
+    { t:'日', f:F('FangSong'), s:0.052 * H, color:ink, gap:8 },
+    { t:s.time || '07:00', f:F('SimHei'), s:0.078 * H, color:ink, gap:4 },
+    { t:'开', f:F('FangSong'), s:0.052 * H, color:ink }
   ], 0.045 * W, 0.362 * H, 'left');
   // car seat
   const carS = String(s.car || '01');
   if (seatText(s) === '无座'){
     drawParts(ctx, [
-      { t:carS, f:FIG, s:0.078 * H, color:ink, gap:2 },
-      { t:'车', f:'FangSong', s:0.052 * H, color:ink, gap:2 },
-      { t:'无座', f:'SimSun', s:0.062 * H, color:ink }
+      { t:carS, f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
+      { t:'车', f:F('FangSong'), s:0.052 * H, color:ink, gap:2 },
+      { t:'无座', f:F('SimSun'), s:0.062 * H, color:ink }
     ], 0.610 * W, 0.362 * H, 'left');
   } else {
     drawParts(ctx, [
-      { t:carS, f:FIG, s:0.078 * H, color:ink, gap:2 },
-      { t:'车', f:'FangSong', s:0.052 * H, color:ink, gap:2 },
-      { t:String(s.seat || ''), f:FIG, s:0.078 * H, color:ink, gap:2 },
-      { t:'号', f:'FangSong', s:0.052 * H, color:ink }
+      { t:carS, f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
+      { t:'车', f:F('FangSong'), s:0.052 * H, color:ink, gap:2 },
+      { t:String(s.seat || ''), f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
+      { t:'号', f:F('FangSong'), s:0.052 * H, color:ink }
     ], 0.610 * W, 0.362 * H, 'left');
   }
   // fare
   drawParts(ctx, [
-    { t:'¥', f:'TicketFigures', s:0.078 * H, color:ink, gap:2 },
-    { t:priceText(s), f:FIG, s:0.078 * H, color:ink, gap:2 },
-    { t:'元', f:'FangSong', s:0.052 * H, color:ink }
+    { t:'¥', f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
+    { t:priceText(s), f:F('SimHei'), s:0.078 * H, color:ink, gap:2 },
+    { t:'元', f:F('FangSong'), s:0.052 * H, color:ink }
   ], 0.045 * W, 0.442 * H, 'left');
   // seat class
-  text(ctx, seatText(s), 0.745 * W, 0.448 * H, { f:'SimSun', size:0.070 * H, color:ink, align:'center', maxW:0.26 * W });
+  text(ctx, seatText(s), 0.745 * W, 0.448 * H, { f:F('SimSun'), size:0.070 * H, color:ink, align:'center', maxW:0.26 * W });
   // identity / discount / pay marks
   const marks = markChars(s);
-  if (marks.length) drawMarks(ctx, marks, 0.470 * W, 0.405 * H, 0.030 * H, ink, 0.0018 * H, 'SimSun');
+  if (marks.length) drawMarks(ctx, marks, 0.470 * W, 0.405 * H, 0.030 * H, ink, 0.0018 * H, F('SimSun'));
   // note
-  if (s.note) text(ctx, s.note, 0.045 * W, 0.568 * H, { f:'SimSun', size:0.059 * H, color:ink });
+  if (s.note) text(ctx, s.note, 0.045 * W, 0.568 * H, { f:F('SimSun'), size:0.059 * H, color:ink });
   // doc line
   const di = docInfo(s);
   if (!s.omitDocument && di.shown){
-    drawDocMasked(ctx, di.shown, 0.045 * W, 0.662 * H, 0.074 * H, ink, FIG);
-    setFont(ctx, 'FangSong', 0.062 * H);
+    drawDocMasked(ctx, di.shown, 0.045 * W, 0.662 * H, 0.074 * H, ink, F('FangSong'));
+    setFont(ctx, F('FangSong'), 0.062 * H);
     const docW = ctx.measureText(di.shown).width;
-    text(ctx, s.passengerName || '', Math.max(0.615 * W, 0.045 * W + docW + 0.04 * W), 0.662 * H, { f:'FangSong', size:0.062 * H, color:ink, maxW:0.24 * W });
+    text(ctx, s.passengerName || '', Math.max(0.615 * W, 0.045 * W + docW + 0.04 * W), 0.662 * H, { f:F('FangSong'), size:0.062 * H, color:ink, maxW:0.24 * W });
   }
   // dashed box
   const bx1 = 0.110 * W, bx2 = 0.662 * W, by1 = 0.693 * H, by2 = 0.840 * H;
   ctx.save(); ctx.strokeStyle = '#52606a'; ctx.lineWidth = 0.0022 * H; ctx.setLineDash([0.012 * W, 0.008 * W]);
   ctx.strokeRect(bx1, by1, bx2 - bx1, by2 - by1); ctx.restore();
-  text(ctx, s.message1 || '', (bx1 + bx2) / 2, 0.756 * H, { f:'FangSong', size:0.046 * H, color:ink, align:'center', maxW:(bx2 - bx1) * 0.94 });
-  text(ctx, s.message2 || '', (bx1 + bx2) / 2, 0.813 * H, { f:'FangSong', size:0.046 * H, color:ink, align:'center', maxW:(bx2 - bx1) * 0.94 });
+  text(ctx, s.message1 || '', (bx1 + bx2) / 2, 0.756 * H, { f:F('FangSong'), size:0.046 * H, color:ink, align:'center', maxW:(bx2 - bx1) * 0.94 });
+  text(ctx, s.message2 || '', (bx1 + bx2) / 2, 0.813 * H, { f:F('FangSong'), size:0.046 * H, color:ink, align:'center', maxW:(bx2 - bx1) * 0.94 });
   // QR
   drawQR(ctx, qrText(s), 0.742 * W, 0.596 * H, 0.234 * H);
   // bottom code
   drawParts(ctx, [
-    { t:ticketIdText(s), f:FIG, s:0.055 * H, color:'#3f3f3f', gap:0.014 * W },
-    { t:di.typeCode, f:FIG, s:0.055 * H, color:'#3f3f3f' }
+    { t:ticketIdText(s), f:F('FangSong'), s:0.055 * H, color:'#3f3f3f', gap:0.014 * W },
+    { t:di.typeCode, f:F('FangSong'), s:0.055 * H, color:'#3f3f3f' }
   ], 0.045 * W, 0.928 * H, 'left');
 }
 function drawBlueStation(ctx, name, cx, baseline, size, align, ink){
@@ -518,18 +542,20 @@ function drawBlueBack(canvasEl, s){
   const off = blueBackOff;
   off.width = W; off.height = H;
   const b = off.getContext('2d');
+  const DIG = (s.style && s.style.digitFont) || 'TicketScan';
+  const BF = fam => DIG + ', ' + fam;
   b.clearRect(0, 0, W, H);
   b.fillStyle = '#dbe8f0'; b.fillRect(0, 0, W, H);
   b.strokeStyle = 'rgba(255,255,255,.4)'; b.lineWidth = 4;
   for (let x = -H; x < W + H; x += 44){ b.beginPath(); b.moveTo(x, 0); b.lineTo(x + H, H); b.stroke(); }
   b.strokeStyle = 'rgba(74,110,134,.5)'; b.lineWidth = 8; b.strokeRect(130, 120, W - 260, H - 250);
-  setFont(b, 'SimHei', 78); b.fillStyle = '#2b3339'; b.textAlign = 'center'; b.textBaseline = 'alphabetic';
+  setFont(b, BF('SimHei'), 78); b.fillStyle = '#2b3339'; b.textAlign = 'center'; b.textBaseline = 'alphabetic';
   b.fillText('铁路电子客票使用须知', W / 2, 300);
   b.fillRect(W / 2 - 180, 340, 360, 4);
-  setFont(b, 'SimSun', 54); b.fillStyle = '#333c42'; b.textAlign = 'left';
+  setFont(b, BF('SimSun'), 54); b.fillStyle = '#333c42'; b.textAlign = 'left';
   let y = 450;
   for (const p of BLUE_NOTICE){ y = drawWrapped(b, '· ' + p, 210, y, W - 420, 92) + 8; if (y > H - 240) break; }
-  setFont(b, 'FangSong', 38); b.fillStyle = 'rgba(60,74,84,.65)'; b.textAlign = 'center';
+  setFont(b, BF('FangSong'), 38); b.fillStyle = 'rgba(60,74,84,.65)'; b.textAlign = 'center';
   b.fillText('本工具仅供学习交流 · 票面不作为乘车凭证', W / 2, H - 150);
 
   const ctx = canvasEl.getContext('2d');
