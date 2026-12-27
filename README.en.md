@@ -14,7 +14,7 @@ A fully offline HTML toolkit for printing railway graphics. Open `index.html` to
 - More settings: ID type, ticket note, two message lines, omit ID, show full ID, window number, serial, TMIS, channel, office, settlement date, 21-character display code
 - Style config: wear effect and strength, trapezoid tabs (receipt), white background (blue), watermark opacity (receipt), QR content, digit font (TicketScan / TicketFigures / TicketRoman)
 - Front and back preview with click-to-fullscreen; 2D and 3D views with drag rotation, wheel zoom, auto rotate and reset
-- Duplex printing and 2160 px wide PNG export (receipt 2160×1329, blue 2160×1363, red 2160×1400)
+- Duplex printing and PNG export (receipt 876×539, blue 2160×1363, red 2160×1400)
 
 ### Train Displays
 - 10 display templates: exterior displays, dot-matrix screens, coach guide, interior message screens and speed displays
