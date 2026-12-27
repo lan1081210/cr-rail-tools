@@ -142,10 +142,15 @@ function makeState(tpl){
   if (tpl === 'blue'){
     common.id = randReceiptId();
     common.ticketOffice = from;
-    common.seatTypeCustom = Math.random() < 0.35 ? seatType + pickOne(['改签','始发改签','变更到站']) : '';
+    common.seatTypeCustom = '';
     common.note = '仅供报销使用';
-    common.message1 = '报销凭证 遗失不补';
-    common.message2 = '退票改签时须交回车站';
+    common.message1 = '买票请到12306 发货请到95306';
+    common.message2 = '中国铁路祝您旅途愉快';
+  }
+  if (tpl === 'red'){
+    common.note = '仅供报销使用';
+    common.message1 = '买票请到12306 发货请到95306';
+    common.message2 = '中国铁路祝您旅途愉快';
   }
   return common;
 }
@@ -409,6 +414,148 @@ function drawDocMasked(ctx, str, x, baseline, size, ink, figF){
   cx += ctx.measureText('****').width + size * 0.02;
   setFont(ctx, figF, size);
   if (after) ctx.fillText(after, cx, baseline);
+}
+
+/* ---------- 蓝票(5代) / 红票(3代)：按《火车票根生成器》3.0.11 展示系统版面 ---------- */
+function drawProgramTicket(canvasEl, s, kind){
+  const W = 1890, H = 1190;
+  canvasEl.width = W; canvasEl.height = H;
+  const ctx = canvasEl.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const bg = R.IMG && (kind === 'red' ? R.IMG.programRed : R.IMG.programBlue);
+  if (bg && (bg.naturalWidth || bg.width)) ctx.drawImage(bg, 0, 0, W, H);
+  else { ctx.fillStyle = kind === 'red' ? '#f9dff0' : '#e6f4f8'; ctx.fillRect(0, 0, W, H); }
+
+  const fy = y => y * 340 / 307;
+  const famMap = { code:'ProgramHeiRed', hei:'ProgramHei', song:'ProgramSong', xinwei:'ProgramXinwei' };
+  const setF = (fam, size) => { ctx.font = size + 'px "' + famMap[fam] + '", "PingFang SC", sans-serif'; };
+  const measure = (text, fam, size) => { setF(fam, size); return ctx.measureText(String(text)).width; };
+  const put = (text, x, y, fam, size, color) => {
+    ctx.fillStyle = color || '#000'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    setF(fam, size); ctx.fillText(String(text), x, y);
+  };
+  const putRight = (text, rightX, y, fam, size, color) => {
+    put(text, rightX - measure(text, fam, size), y, fam, size, color);
+  };
+
+  // 左上票据编号
+  put(redIdText(s), 111, fy(42), 'code', 98, '#FF7878');
+  // 检票口
+  const gate = String(s.checkGate || '').trim();
+  if (gate) putRight('检票:' + gate, 1780, fy(49), 'song', 63);
+  // 站名（两字中间加空格）+ 小号「站」
+  let from = String(s.from || ''), to = String(s.to || '');
+  if (Array.from(from).length === 2) from = Array.from(from).join('  ');
+  if (Array.from(to).length === 2) to = Array.from(to).join('  ');
+  put(from, 156, fy(158), 'hei', 119);
+  put(to, 1224, fy(158), 'hei', 119);
+  put('站', 156 + measure(from, 'hei', 119) + 35, fy(158) + Math.trunc(fy(25)), 'song', 77);
+  put('站', 1224 + measure(to, 'hei', 119) + 35, fy(158) + Math.trunc(fy(25)), 'song', 77);
+  // 拼音
+  put(pickFromEn(s), 219, fy(284), 'song', 70);
+  put(pickToEn(s), 1287, fy(284), 'song', 70);
+  // 车次与箭头
+  const train = String(s.train || '').toUpperCase();
+  put(train, 940 - measure(train, 'song', 102) / 2, fy(161), 'song', 102);
+  const wC = measure('C3895', 'song', 102);
+  ctx.save();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 2 * 3.5;
+  ctx.beginPath(); ctx.moveTo(940 - wC / 2, fy(280)); ctx.lineTo(968 + wC / 2, fy(280)); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(968 + wC / 2 - measure('5', 'song', 102), fy(263));
+  ctx.lineTo(968 + wC / 2, fy(280));
+  ctx.stroke();
+  ctx.restore();
+  // 日期时间
+  const dparts = String(s.date || '').split('-');
+  const tparts = String(s.time || '').split(':');
+  const dateArr = [dparts[0] || '', dparts[1] || '', dparts[2] || '', (tparts[0] || '00') + ':' + (tparts[1] || '00')];
+  let cx = 118;
+  const dyLabel = Math.trunc(fy(25));
+  const drawSeg = (text, fam, size, preGap, dy) => {
+    if (preGap) cx += preGap;
+    put(text, cx, fy(368) + (dy || 0), fam, size);
+    cx += measure(text, fam, size);
+  };
+  drawSeg(dateArr[0], 'hei', 91, 0, 0);
+  drawSeg('年', 'song', 46, 18, dyLabel);
+  drawSeg(dateArr[1], 'hei', 91, 18, 0);
+  drawSeg('月', 'song', 46, 18, dyLabel);
+  drawSeg(dateArr[2], 'hei', 91, 18, 0);
+  drawSeg('日', 'song', 46, 18, dyLabel);
+  drawSeg(dateArr[3], 'hei', 91, 18, 0);
+  drawSeg('开', 'song', 46, 18, dyLabel);
+  // 座号
+  const seatType = seatText(s);
+  if (seatType === '无座' || !String(s.seat || '').trim()){
+    put('不对号入座', 1238, fy(368), 'song', 67);
+  } else {
+    const car = String(s.car || '').padStart(2, '0');
+    const seatNum = String(s.seat || '').replace(/号$/, '');
+    const baseY = fy(368) + Math.trunc(fy(11));
+    put(car, 1238, baseY, 'hei', 70);
+    let px = 1238 + measure(car, 'hei', 70) + 11;
+    put('车', px, baseY + Math.trunc(fy(14)), 'song', 46);
+    px += measure('车', 'song', 46) + 11;
+    put(seatNum, px, baseY, 'hei', 70);
+    px += measure(seatNum, 'hei', 70) + 14;
+    put('号', px, baseY + Math.trunc(fy(14)), 'song', 46);
+  }
+  // 票价
+  put('一', 118 + 18, fy(455) + Math.trunc(fy(36)), 'hei', 53);
+  const priceStr = '￥' + String(s.price == null ? '' : s.price);
+  put(priceStr, 118, fy(455), 'hei', 91);
+  put('元', 118 + measure(priceStr, 'hei', 91) + 11, fy(455) + Math.trunc(fy(25)), 'song', 46);
+  // 中部圈字
+  const marks = markChars(s).slice(0, 2);
+  if (marks.length){
+    let mx = marks.length === 2 ? 888 - 81 : 888;
+    const rCircle = Math.round(12 * 3.5);
+    const half = measure('人', 'song', 60) / 2;
+    ctx.save(); ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+    for (let i = 0; i < marks.length; i++){
+      if (i === 1) mx -= 11;
+      put(marks[i], mx, fy(476), 'song', 60);
+      const cw = measure(marks[i], 'song', 60);
+      ctx.beginPath(); ctx.arc(mx + half, fy(476) + 30, rCircle, 0, Math.PI * 2); ctx.stroke();
+      mx += cw + (i === 0 && marks.length === 2 ? measure('  ', 'song', 60) : 0);
+    }
+    ctx.restore();
+  }
+  // 席别（宋体显示）
+  putRight(seatType, 1587, fy(455), 'song', 67);
+  // 提示第二行
+  if (s.note) put(s.note, 107, fy(665), 'song', 67);
+  // 身份信息
+  const rawId = String(s.passengerId || '');
+  const idPart = rawId.slice(0, 10) + '****' + rawId.slice(14);
+  put(idPart, 107, fy(753), 'song', 77);
+  const nameX = 107 + measure(idPart, 'song', 77) + measure('    ', 'song', 67);
+  put(String(s.passengerName || ''), nameX, fy(753), 'song', 67);
+  // 虚线框
+  ctx.save(); ctx.strokeStyle = '#000'; ctx.lineWidth = 3.5;
+  const kd = 290 / 27 * 3.5;
+  for (let i = 0; i < 27; i++){
+    const x1 = 205 + kd * i, x2 = 205 + kd * i + kd / 3 * 2;
+    ctx.beginPath(); ctx.moveTo(x1, fy(832)); ctx.lineTo(x2, fy(832)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, fy(962)); ctx.lineTo(x2, fy(962)); ctx.stroke();
+  }
+  const kd2 = 140 / 4;
+  for (let i = 0; i < 4; i++){
+    ctx.beginPath(); ctx.moveTo(200, fy(832 + kd2 * i)); ctx.lineTo(200, fy(832 + kd2 * i + kd2 / 3 * 2)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(1210, fy(832 + kd2 * i)); ctx.lineTo(1210, fy(832 + kd2 * i + kd2 / 3 * 2)); ctx.stroke();
+  }
+  ctx.restore();
+  // 框内两行、框下编码
+  const m1 = String(s.message1 || ''), m2 = String(s.message2 || '');
+  put(m1, 730 - measure(m1, 'song', 49) / 2, fy(844), 'song', 49);
+  put(m2, 730 - measure(m2, 'song', 49) / 2, fy(904), 'song', 49);
+  const docCode = String(s.docType || 'JM');
+  const undl = ticketIdText(s) + '  ' + (docCode === 'JM' ? 'J M' : docCode);
+  put(undl, 107, fy(971), 'song', 49);
+  // 二维码
+  const qr = qrText(s);
+  if (qr) drawReceiptQR(ctx, qr, 1382, 696, 280, null, s);
 }
 
 /* ---------- blue ticket (2160 × 1363) ---------- */
@@ -1066,23 +1213,11 @@ const blueBackOff = document.createElement('canvas');
 const redInner = document.createElement('canvas');
 
 function renderFront(canvasEl, s){
-  if (s.tpl === 'blue'){
-    const W = 2160, H = 1363;
-    canvasEl.width = W; canvasEl.height = H;
-    const ctx = canvasEl.getContext('2d');
-    ctx.clearRect(0, 0, W, H);
-    drawBlue(s, blueOff);
-    if (s.style && s.style.whiteBg){ ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
-    ctx.save();
-    const sx = W / 2568, sy = H / 1620;
-    ctx.setTransform(sx, 0, 0, sy, 0, 0);
-    ticketClipPath(ctx, 2568, 1620, 70, [0.172 * 1620, 0.776 * 1620]);
-    ctx.save(); ctx.clip('evenodd'); ctx.drawImage(blueOff, 0, 0); ctx.restore();
-    ctx.restore();
+  if (s.tpl === 'blue' || s.tpl === 'red'){
+    drawProgramTicket(canvasEl, s, s.tpl);
     return;
-  } else if (s.tpl === 'red'){
-    drawRed(s, canvasEl, redInner);
-  } else if (s.tpl === 'receipt'){
+  }
+  if (s.tpl === 'receipt'){
     drawReceiptRef(canvasEl, s);
     return;
   }
@@ -1293,6 +1428,18 @@ function syncStyleControls(){
   body.innerHTML = '';
   if (!s) return;
   const st = s.style;
+  if (s.tpl !== 'receipt'){
+    const qrF = el('div', { class:'tk-style-field' });
+    qrF.append(el('span', { text:'二维码内容' }));
+    const qrInp = el('input', { type:'text', placeholder:'留空使用默认' });
+    qrInp.value = st.qrContent || '';
+    qrInp.addEventListener('input', () => { st.qrContent = qrInp.value; scheduleRender(); });
+    qrF.append(qrInp); body.append(qrF);
+    const reset2 = el('button', { type:'button', class:'tk-reset-btn', text:'重置默认' });
+    reset2.addEventListener('click', () => { s.style = defaultStyle(s.tpl); syncStyleControls(); scheduleRender(); });
+    body.append(reset2);
+    return;
+  }
   const row1 = el('div', { class:'tk-style-toggle-row' });
   if (s.tpl === 'receipt'){
     row1.append(makeToggle('梯形突出', st.showProtrusions !== false, v => { st.showProtrusions = v; scheduleRender(); }));

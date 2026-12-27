@@ -194,7 +194,8 @@ async function loadFonts(){
     ['TicketSong', 'TicketSong'], ['TicketRoman','TicketRoman'], ['TicketSerial','TicketSerial'],
     ['TicketFigures','TicketFigures'], ['TicketScan','TicketScan'], ['TimesSemi','TimesSemi'],
     ['PlateSong','PlateSong'], ['PlateLevel','PlateLevel'], ['PlateEnglish','PlateEnglish'],
-    ['PlateNum','PlateNum'], ['LedStation','LedStation'], ['LedTrain','LedTrain'], ['LedCar','LedCar']
+    ['PlateNum','PlateNum'], ['LedStation','LedStation'], ['LedTrain','LedTrain'], ['LedCar','LedCar'],
+    ['ProgramHei','ProgramHei'], ['ProgramHeiRed','ProgramHeiRed'], ['ProgramSong','ProgramSong'], ['ProgramXinwei','ProgramXinwei']
   ];
   const jobs = [];
   for (const [key, family] of defs) {

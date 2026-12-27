@@ -10,13 +10,14 @@ A fully offline HTML toolkit for printing railway graphics. Open `index.html` to
 - Form on the left, live preview on the right
 - Three ticket types: blue reimbursement receipt, blue 5th-gen magnetic ticket and red 3rd-gen soft ticket, each with its own draft
 - Initial field values are randomized on every load
-- The blue 5th-gen ticket reuses the receipt's text layer directly (same text, fonts and layout; only the background differs)
+- Blue 5th-gen and red 3rd-gen tickets follow the layout of Train Ticket Stub Generator 3.0.11, using its base images and fonts (SimHei / SimSun / STXinwei)
+- The blue reimbursement receipt follows the reference site's layout
 - Fields: ticket ID, red ID, ticket office, origin, destination, train, date, time, price, seat type, coach, seat, passenger name, ID number, custom seat type, gate
 - Identity badges (adult / student / child / military / disabled), discount and payment (WeChat / Alipay / cash / bank card / custom), drawn as circled marks on the ticket
 - More settings: ID type, ticket note, two message lines, omit ID, show full ID, window number, serial, TMIS, channel, office, settlement date, 21-character display code
-- Style config: wear effect and strength, trapezoid tabs (receipt), white background (blue), background opacity (receipt), QR content, digit font (TicketScan / TicketFigures / TicketRoman)
+- Style config: receipt supports trapezoid tabs, wear effect and strength, background opacity, QR content and digit font (TicketScan / TicketFigures / TicketRoman); blue and red tickets support QR content
 - Front and back preview with click-to-fullscreen
-- Duplex printing and PNG export (receipt 876×539, blue 2160×1363, red 2160×1400)
+- Duplex printing and PNG export (receipt 876×539, blue 1890×1190, red 1890×1190)
 
 ### Train Displays
 - 10 display templates: exterior displays, dot-matrix screens, coach guide, interior message screens and speed displays
