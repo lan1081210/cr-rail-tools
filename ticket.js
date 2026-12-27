@@ -1,4 +1,4 @@
-/* 火车票生成器：蓝票(报销凭证) / 蓝票(5代磁介质实名) / 红票(3代软质) */
+/* 火车票生成器：蓝票(报销凭证) / 红票(3代软质) */
 (function(){
 'use strict';
 const R = window.Rail;
@@ -8,13 +8,9 @@ const B = window.CR_BUNDLE;
 /* ---------- 票种 ---------- */
 const TYPES = {
   receipt:  { label:'蓝票(报销凭证)', short:'报销凭证' },
-  blue:     { label:'蓝票(5代磁介质实名车票)', short:'蓝票' },
-  ticket4g: { label:'蓝票(4代磁介质非实名车票)', dev:true },
-  red:      { label:'红票(3代软质车票)', short:'红票' },
-  ticket2g: { label:'红票(2代软质一维码车票)', dev:true },
-  ticket1g: { label:'纸板票(1代纸板火车票)', dev:true }
+  red:      { label:'红票(3代软质车票)', short:'红票' }
 };
-const TYPE_ORDER = ['receipt','blue','ticket4g','red','ticket2g','ticket1g'];
+const TYPE_ORDER = ['receipt','red'];
 
 const IDENTITIES = [['adult','成人'],['student','学生'],['child','儿童'],['military','军人'],['disabled','残疾']];
 const IDENTITY_MARK = { adult:'成', student:'学', child:'孩', military:'军', disabled:'残' };
@@ -29,38 +25,123 @@ function defaultStyle(tpl){
            qrContent:'', whiteBg:false, digitFont:'TicketScan' };
 }
 
+function ri(n){ return Math.floor(Math.random() * n); }
+function pickOne(arr){ return arr[ri(arr.length)]; }
+const SURNAMES = '王李张刘陈杨黄赵周吴徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾萧田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦傅方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤'.split('');
+const GIVEN_CHARS = '伟芳娜秀英敏静丽强磊军洋勇艳杰涛明超霞平刚文辉力宁建华红梅兰玉嘉怡子轩梓涵欣宇浩然思远雨桐诗若曦宸睿佳琪一诺晨曦可欣'.split('');
+function randName(){
+  let given = '';
+  const len = Math.random() < 0.35 ? 1 : 2;
+  for (let i = 0; i < len; i++) given += pickOne(GIVEN_CHARS);
+  return pickOne(SURNAMES) + given;
+}
+function buildStationPool(){
+  const seen = new Set(), out = [];
+  for (const row of (R.STATIONS || [])){
+    const name = row && row[0];
+    if (!name || name.length < 2 || name.length > 5 || name.endsWith('站') || seen.has(name)) continue;
+    seen.add(name); out.push(name);
+  }
+  return out.length >= 2 ? out : ['北京南','上海虹桥','广州南','杭州东','成都东'];
+}
+const STATION_POOL = buildStationPool();
+function randStation(exclude){
+  let name = pickOne(STATION_POOL), guard = 0;
+  while ((name === exclude || !R.stationInfo(name) || !R.pinyinCamel(name)) && guard++ < 40) name = pickOne(STATION_POOL);
+  return name;
+}
+function randDateISO(daysBack, daysFwd){
+  const d = new Date();
+  d.setDate(d.getDate() + ri(daysBack + daysFwd + 1) - daysBack);
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function randTime(h0, h1){
+  return String(h0 + ri(h1 - h0 + 1)).padStart(2, '0') + ':' + String(ri(60)).padStart(2, '0');
+}
+function randDigits(n){ let out = ''; for (let i = 0; i < n; i++) out += ri(10); return out; }
+function randId18(){
+  const regions = ['110101','310101','440301','330102','510104','420106','320102','610103','370102','500103','210102','350102','430104','340104','450103'];
+  const body = pickOne(regions) + '19' + String(60 + ri(40)) + String(1 + ri(12)).padStart(2, '0') + String(1 + ri(28)).padStart(2, '0') + randDigits(3);
+  const weights = [7,9,10,5,8,4,2,1,6,3,7,9,10,5,8,4,2];
+  const check = ['1','0','X','9','8','7','6','5','4','3','2'];
+  let sum = 0;
+  for (let i = 0; i < 17; i++) sum += Number(body[i]) * weights[i];
+  return body + check[sum % 11];
+}
+function randReceiptId(){ return randDigits(14) + 'L' + randDigits(6); }
+function randRedId(){ return 'Z' + randDigits(3) + 'L' + randDigits(6); }
+function randTrain(isRed){
+  const prefixes = isRed ? ['K','T','Z','N','Y','L'] : ['G','D','C','Z','T','K','Y'];
+  const pre = pickOne(prefixes);
+  const max = isRed ? 999 : 9999;
+  let num = 1 + ri(max);
+  if (!isRed && pre === 'G' && Math.random() < 0.7) num = 1 + ri(999);
+  return pre + String(num);
+}
+function randPrice(){
+  const base = 15 + ri(600);
+  return (base + (Math.random() < 0.5 ? 0 : 0.5)).toFixed(2);
+}
+function randSerial(){ return pickOne(['K','E','T','J','L']) + String(100000 + ri(900000)); }
+function randCheckGate(){ return (1 + ri(28)) + pickOne(['A','B','C','D','E','F']); }
+function randIdentity(){
+  const r = Math.random();
+  if (r < 0.6) return 'adult';
+  if (r < 0.75) return 'student';
+  if (r < 0.85) return 'child';
+  if (r < 0.93) return 'military';
+  return 'disabled';
+}
+function randPay(){ return Math.random() < 0.4 ? '' : pickOne(['微','支','现','银']); }
+function randSeatType(tpl){
+  if (tpl === 'red') return pickOne(['硬座','硬座','硬卧','软卧','软座','无座']);
+  return pickOne(['二等座','二等座','一等座','商务座','硬卧','软卧','无座']);
+}
+function randCar(){ return String(1 + ri(16)).padStart(2, '0'); }
+function randSeat(tpl){
+  if (tpl === 'red') return String(1 + ri(118)).padStart(3, '0');
+  return String(1 + ri(20)).padStart(2, '0') + pickOne(['A','B','C','D','F']);
+}
+
 function makeState(tpl){
+  const from = randStation();
+  const to = randStation(from);
+  const date = randDateISO(8, 30);
+  const time = randTime(tpl === 'red' ? 0 : 6, tpl === 'red' ? 23 : 22);
+  const train = randTrain(tpl === 'red');
+  const price = randPrice();
+  const seatType = randSeatType(tpl);
+  const seat = seatType === '无座' ? '' : randSeat(tpl);
+  const name = randName();
+  const pid = randId18();
+  const identity = tpl === 'receipt' ? randIdentity() : randIdentity();
   const common = {
-    tpl, id:'', redId:'', ticketOffice:'', from:'', to:'', fromPinyin:'', toPinyin:'',
-    date:R.todayISO(), time:'07:00', train:'', price:'', seatType:'二等座', seatTypeCustom:'',
-    car:'01', seat:'01A', passengerName:'国铁', passengerId:'11010120190618399X', checkGate:'',
-    identity:'adult', isDiscount:false, payMethod:'',
+    tpl, id:'', redId:randRedId(), ticketOffice:from, from, to, fromPinyin:'', toPinyin:'',
+    date, time, train, price, seatType, seatTypeCustom:'',
+    car:randCar(), seat, passengerName:name, passengerId:pid,
+    checkGate: Math.random() < 0.75 ? randCheckGate() : '',
+    identity, isDiscount: Math.random() < 0.5, payMethod: randPay(),
     docType:'JM', unmask:false, omitDocument:false,
     note:'中国铁路纪念票', message1:'买票请到12306，发货请到95306', message2:'中国铁路祝您旅途愉快',
-    window:'1', hideWindow:false, serial:'K065651', tmis:'', channel:'00', office:'001',
+    window:String(1 + ri(30)), hideWindow:false, serial:randSerial(), tmis:'',
+    channel:String(ri(99)).padStart(2, '0'), office:String(1 + ri(999)).padStart(3, '0'),
     settlement:'', codeMode:'parts', code21:'',
     style: defaultStyle(tpl)
   };
-  if (tpl === 'blue') return Object.assign(common, {
-    ticketOffice:'北京南', from:'北京南', to:'上海虹桥', train:'G1', time:'07:00', price:'662',
-    seatType:'二等座', car:'02', seat:'05F', passengerName:'国铁'
-  });
-  if (tpl === 'red') return Object.assign(common, {
-    ticketOffice:'北京', from:'北京', to:'上海', train:'N1', time:'00:00', price:'117.5',
-    seatType:'硬座', car:'01', seat:'001', passengerName:'ZNV', docType:'QT', passengerId:'20261125'
-  });
-  if (tpl === 'receipt') return Object.assign(common, {
-    id:'32537301731021L088888', redId:'Z160L088888', ticketOffice:'杭州东',
-    from:'杭州东', to:'北京南', train:'G176', date:'2024-10-21', time:'18:57', price:'623.00',
-    seatType:'二等座', seatTypeCustom:'二等座始发改签', car:'08', seat:'08F',
-    passengerName:'傅四霁', passengerId:'330102200401011234', checkGate:'18B',
-    identity:'adult', isDiscount:true, payMethod:'',
-    note:'仅供报销使用', message1:'报销凭证 遗失不补', message2:'退票改签时须交回车站'
-  });
+  if (tpl === 'receipt'){
+    common.id = randReceiptId();
+    common.ticketOffice = from;
+    common.checkGate = randCheckGate();
+    common.seatTypeCustom = Math.random() < 0.35 ? seatType + pickOne(['改签','始发改签','变更到站']) : '';
+    common.note = '仅供报销使用';
+    common.message1 = '报销凭证 遗失不补';
+    common.message2 = '退票改签时须交回车站';
+  }
   return common;
 }
 
-const states = { receipt: makeState('receipt'), blue: makeState('blue'), red: makeState('red') };
+const states = { receipt: makeState('receipt'), red: makeState('red') };
 let active = 'receipt';
 
 /* ---------- derived values ---------- */
@@ -1284,9 +1365,6 @@ function syncStyleControls(){
     row1.append(makeToggle('梯形突出', st.showProtrusions !== false, v => { st.showProtrusions = v; scheduleRender(); }));
   }
   row1.append(makeToggle('磨损效果', !!st.wearEnabled, v => { st.wearEnabled = v; syncStyleControls(); scheduleRender(); }));
-  if (s.tpl === 'blue'){
-    row1.append(makeToggle('白色底', !!st.whiteBg, v => { st.whiteBg = v; scheduleRender(); }));
-  }
   body.append(row1);
   if (st.wearEnabled){
     body.append(makeRange('磨损强度', 0, 100, 1, Math.round((st.wearIntensity == null ? 0.35 : st.wearIntensity) * 100), v => { st.wearIntensity = v / 100; }, v => v + '%'));
@@ -1318,52 +1396,32 @@ function syncStyleControls(){
   body.append(reset);
 }
 
-/* ---------- preview / 3D / export / print ---------- */
+/* ---------- preview / export / print ---------- */
 let renderTimer = null;
 function scheduleRender(delay){
   if (delay === 0){ clearTimeout(renderTimer); renderTimer = null; renderAll(); return; }
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => { renderTimer = null; renderAll(); }, 45);
 }
-function copyCanvas(src, dst){
-  if (dst.width !== src.width || dst.height !== src.height){ dst.width = src.width; dst.height = src.height; }
-  const c = dst.getContext('2d');
-  c.clearRect(0, 0, dst.width, dst.height);
-  c.drawImage(src, 0, 0);
-}
-let currentView = '2d';
-function setView(view){
-  currentView = view;
-  const inner = $('#tk-preview-inner');
-  if (inner) inner.dataset.view = view;
-  document.querySelectorAll('.tk-tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  renderAll();
-  if (view === '3d' && $('#tk-auto-rotate').checked) startAutoRotate();
-}
 function renderAll(){
   const s = states[active];
   const dev = isDev();
-  const empty = $('#tk-empty'), v2 = $('#tk-view-2d'), v3 = $('#tk-view-3d');
+  const empty = $('#tk-empty'), v2 = $('#tk-view-2d');
   const printBtn = $('#ticket-print'), expBtn = $('#ticket-export');
   const meta = $('#ticket-meta'), sizeEl = $('#ticket-size');
   if (dev || !s){
     empty.hidden = false;
-    v2.hidden = true; v3.hidden = true;
+    v2.hidden = true;
     printBtn.disabled = true; expBtn.disabled = true;
     meta.textContent = ''; sizeEl.textContent = '';
     return;
   }
   empty.hidden = true;
   printBtn.disabled = false; expBtn.disabled = false;
-  v2.hidden = currentView !== '2d';
-  v3.hidden = currentView !== '3d';
+  v2.hidden = false;
   const front = $('#ticket-canvas'), back = $('#ticket-back-canvas');
   renderFront(front, s);
   renderBack(back, s);
-  copyCanvas(front, $('#ticket-canvas-3d'));
-  copyCanvas(back, $('#ticket-back-canvas-3d'));
-  const card = $('#tk-card3d');
-  if (card) card.style.setProperty('--tk-ar', (front.width / front.height).toFixed(4));
   meta.textContent = (s.from || '—') + ' → ' + (s.to || '—') + ' · ' + (s.train || '—');
   sizeEl.textContent = front.width + ' × ' + front.height + ' px';
 }
@@ -1422,29 +1480,7 @@ function closeFs(){
   document.body.style.overflow = '';
 }
 
-/* 3D view: CSS perspective card, drag / wheel / auto rotate */
-let rx = -10, ry = -18, zoom = 1, dragging = false, lastPX = 0, lastPY = 0, autoRaf = null;
-const ZOOM_MIN = 0.6, ZOOM_MAX = 2;
-function apply3d(){
-  const card = $('#tk-card3d');
-  if (card) card.style.transform = 'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) scale(' + zoom.toFixed(3) + ')';
-  const lab = $('#tk-zoom-label');
-  if (lab) lab.textContent = Math.round(zoom * 100) + '%';
-}
-function startAutoRotate(){
-  if (autoRaf) return;
-  const tick = () => {
-    if (!dragging && $('#tk-auto-rotate').checked && currentView === '3d' && !isDev()){
-      ry += 0.4; apply3d();
-    }
-    autoRaf = requestAnimationFrame(tick);
-  };
-  autoRaf = requestAnimationFrame(tick);
-}
 function bindPreviewEvents(){
-  document.querySelectorAll('.tk-tabs button').forEach(b => {
-    b.addEventListener('click', () => setView(b.dataset.view));
-  });
   $('#tk-front-wrap').addEventListener('click', () => openFs('front'));
   $('#tk-back-wrap').addEventListener('click', () => openFs('back'));
   $('#ticket-fs-close').addEventListener('click', closeFs);
@@ -1462,36 +1498,6 @@ function bindPreviewEvents(){
     styleToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
   $('#ticket-font-status').textContent = '已载入 ' + Object.keys(B.fonts || {}).length + ' 个字体';
-
-  // 3d interactions
-  const scene = $('#tk-scene');
-  $('#tk-auto-rotate').addEventListener('change', () => { if ($('#tk-auto-rotate').checked) startAutoRotate(); });
-  $('#tk-zoom-in').addEventListener('click', () => { zoom = Math.min(ZOOM_MAX, zoom + 0.1); apply3d(); });
-  $('#tk-zoom-out').addEventListener('click', () => { zoom = Math.max(ZOOM_MIN, zoom - 0.1); apply3d(); });
-  $('#tk-reset-view').addEventListener('click', () => { rx = -10; ry = -18; zoom = 1; apply3d(); });
-  scene.addEventListener('pointerdown', (e) => {
-    if (currentView !== '3d') return;
-    dragging = true; lastPX = e.clientX; lastPY = e.clientY;
-    try { scene.setPointerCapture(e.pointerId); } catch(err){}
-  });
-  scene.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
-    lastPX = e.clientX; lastPY = e.clientY;
-    ry += dx * 0.45;
-    rx = Math.max(-80, Math.min(80, rx - dy * 0.45));
-    apply3d();
-  });
-  const endDrag = () => { dragging = false; };
-  scene.addEventListener('pointerup', endDrag);
-  scene.addEventListener('pointercancel', endDrag);
-  scene.addEventListener('wheel', (e) => {
-    if (currentView !== '3d') return;
-    e.preventDefault();
-    zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom * (e.deltaY < 0 ? 1.08 : 0.92)));
-    apply3d();
-  }, { passive:false });
-  apply3d();
 }
 
 /* ---------- init ---------- */

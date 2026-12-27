@@ -89,20 +89,9 @@
 
             <!-- 预览 -->
             <div class="tk-preview-panel">
-              <div class="tk-preview-inner" id="tk-preview-inner" data-view="2d">
+              <div class="tk-preview-inner" id="tk-preview-inner">
                 <div class="tk-toolbar">
-                  <div class="tk-tabs">
-                    <button type="button" data-view="2d" class="active">2D</button>
-                    <button type="button" data-view="3d">3D</button>
-                  </div>
                   <div class="tk-tool-right">
-                    <label class="tk-3d-opt"><input type="checkbox" id="tk-auto-rotate"> 旋转</label>
-                    <div class="tk-zoom">
-                      <button type="button" id="tk-zoom-out">−</button>
-                      <span id="tk-zoom-label">100%</span>
-                      <button type="button" id="tk-zoom-in">+</button>
-                    </div>
-                    <button type="button" class="tk-tool-btn tk-3d-opt" id="tk-reset-view" title="重置视角">重置</button>
                     <button type="button" class="tk-tool-btn" id="ticket-print" title="双面打印">打印</button>
                     <button type="button" class="tk-tool-btn primary" id="ticket-export">导出 PNG</button>
                   </div>
@@ -125,15 +114,6 @@
                   </div>
                 </div>
 
-                <div class="tk-view" data-view="3d" id="tk-view-3d" hidden>
-                  <div class="tk-scene" id="tk-scene">
-                    <div class="tk-card3d" id="tk-card3d">
-                      <div class="tk-plane front"><canvas id="ticket-canvas-3d"></canvas></div>
-                      <div class="tk-plane back"><canvas id="ticket-back-canvas-3d"></canvas></div>
-                    </div>
-                  </div>
-                  <p class="tk-3d-hint">拖拽旋转 / 滚轮缩放</p>
-                </div>
 
                 <div class="tk-empty" id="tk-empty" hidden>
                   <p>该车票类型仍在开发中</p>
